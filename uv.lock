@@ -461,36 +461,38 @@ wheels = [
 name = "job-tracker-agent"
 version = "0.1.0"
 source = { editable = "." }
-
-[package.dev-dependencies]
-dev = [
+dependencies = [
     { name = "google-api-python-client" },
     { name = "google-auth-oauthlib" },
     { name = "msal" },
     { name = "notion-client" },
     { name = "pydantic" },
-    { name = "pytest" },
     { name = "requests" },
     { name = "rich" },
     { name = "tomli-w" },
     { name = "typer" },
 ]
 
-[package.metadata]
-
-[package.metadata.requires-dev]
+[package.dev-dependencies]
 dev = [
+    { name = "pytest" },
+]
+
+[package.metadata]
+requires-dist = [
     { name = "google-api-python-client", specifier = ">=2.201.0" },
     { name = "google-auth-oauthlib", specifier = ">=1.5.0" },
     { name = "msal", specifier = ">=1.39.0" },
     { name = "notion-client", specifier = ">=3.1.0" },
     { name = "pydantic", specifier = ">=2.14.3" },
-    { name = "pytest", specifier = ">=9.2.0" },
     { name = "requests", specifier = ">=2.34.2" },
     { name = "rich", specifier = ">=15.0.0" },
     { name = "tomli-w", specifier = ">=1.2.0" },
     { name = "typer", specifier = ">=0.28.0" },
 ]
+
+[package.metadata.requires-dev]
+dev = [{ name = "pytest", specifier = ">=9.2.0" }]
 
 [[package]]
 name = "markdown-it-py"
