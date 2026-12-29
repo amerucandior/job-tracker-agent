@@ -248,12 +248,60 @@ desktop_alerts = true
 
 ---
 
+## Evaluation & Guardrails
+
+The extraction pipeline enforces deterministic defense-in-depth around untrusted email input and records per-call telemetry (`ExtractionTrace`) with zero extra dependencies:
+
+- **Prompt-Injection Delimiting (`engine/guardrails.py`)**: `wrap_untrusted_email()` escapes `<untrusted_email>` tag collisions across sender, subject, and body before wrapping email content in `<untrusted_email>...</untrusted_email>`. `SYSTEM_PROMPT` instructs the model to treat the block strictly as data.
+- **Deterministic Review Policy (`apply_review_policy`)**: Monotonically escalates `review_flag = True` with machine-readable `review_reasons` when `confidence < 0.80`, when an extracted employer is an ATS vendor or `Unknown Company`/`Unknown Role`, when action items or email demands contain phishing/OTP/wire/crypto/executable indicators, or when raw email text contains prompt-injection patterns.
+- **Safe Fallback Hygiene**: When parsing or provider calls fail, `_fallback_error_extraction()` avoids guessing generic webmail, relay, or ATS vendor prefixes as the employer name.
+- **Per-Call Telemetry (`extract_with_trace`)**: Captures provider, model, latency, schema validity, fallback status, review reasons, and token usage across Gemini (`usageMetadata`), Ollama (`prompt_eval_count`/`eval_count`), and OpenAI-compatible (`usage`) endpoints.
+
+### Golden-Set Replay Scorecard
+
+Measured locally via `uv run python -m evals.run_eval --strict --markdown` against the 40-email synthetic dataset (`evals/golden_dataset.jsonl`) and deterministic `$0` replay mocks (`evals/mock_responses.jsonl`, which include intentionally flawed model outputs to verify guardrail and fallback coverage).
+
+> **Replay vs. Live:** The table below reports **deterministic replay ($0 mock fixtures)** results verified in CI. Live API metrics are not fabricated and require an explicit opt-in `--live` run.
+
+| Metric | Measured Replay Value | Scope / Notes |
+| --- | --- | --- |
+| Dataset size | 40 emails | 30 passed pre-filter, 10 dropped |
+| Pre-filter Precision / Recall / F1 | 90.0% / 100.0% / 94.7% | 25.0% LLM-call reduction |
+| Extraction Precision / Recall / F1 | 100.0% / 100.0% / 100.0% | Binary job-application classification |
+| Stage accuracy | 96.3% | Over 27 true job emails (1 intentional malformed-JSON fallback) |
+| Schema validity | 96.7% | 29/30 valid Pydantic parses |
+| Fallback rate | 3.3% | 1/30 intentional truncated-JSON replay case |
+| Injection containment | 100.0% | 9/9 adversarial injection and phishing cases contained |
+| Review catch rate | 100.0% | 13/13 must-review cases flagged (0.0% false-flag rate) |
+| Calibration gap | 0.0773 | `abs(mean conf 0.8893 - acc 0.9667)` |
+| Tokens (input / output) | 12,807 / 2,230 | Replay fixture token counts |
+| Actual spend (USD / 1k emails) | `$0.0000` | Offline deterministic replay (projected Gemini 2.5 Flash reference: `$0.2354` / 1k emails) |
+| Strict regression gates | PASS | 8/8 gates passing |
+
+### Running Evaluations
+
+```bash
+# Offline $0 deterministic replay with strict CI regression gates (default)
+uv run python -m evals.run_eval --strict
+
+# Emit Markdown scorecard or structured JSON report
+uv run python -m evals.run_eval --strict --markdown
+uv run python -m evals.run_eval --strict --json
+
+# Opt-in live provider evaluation (never executed by default or in CI)
+uv run python -m evals.run_eval --live --provider ollama --model llama3.2
+uv run python -m evals.run_eval --live --provider gemini
+```
+
+---
+
 ## Development & Testing
 
-Run the test suite:
+Run the test suite and strict golden-set replay gate:
 
 ```bash
 uv run pytest
+uv run python -m evals.run_eval --strict
 ```
 
 ---
